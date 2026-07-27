@@ -12,9 +12,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import type { Thumbs, TraceFeedback } from "@/lib/chat";
 import { cn } from "@/lib/utils";
-
-type Thumbs = "up" | "down";
 
 async function postFeedback(body: {
   traceId: string;
@@ -38,11 +37,22 @@ async function postFeedback(body: {
  * Thumbs + comment controls for one assistant message. Everything is keyed on
  * the `traceId` the chat route stamped onto the message, so each signal lands on
  * the trace that produced this specific answer.
+ *
+ * `existing` seeds the controls with whatever this user already recorded, read
+ * back from observability storage on load. It is only an initial value — the
+ * page resolves history and feedback together, so it is settled before the
+ * message this belongs to renders.
  */
-export function MessageFeedback({ traceId }: { traceId?: string }) {
-  const [thumbs, setThumbs] = useState<Thumbs | null>(null);
+export function MessageFeedback({
+  existing,
+  traceId,
+}: {
+  existing?: TraceFeedback;
+  traceId?: string;
+}) {
+  const [thumbs, setThumbs] = useState<Thumbs | null>(existing?.thumbs ?? null);
   const [comment, setComment] = useState("");
-  const [commentSent, setCommentSent] = useState(false);
+  const [commentSent, setCommentSent] = useState(existing?.commented ?? false);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -62,7 +72,6 @@ export function MessageFeedback({ traceId }: { traceId?: string }) {
         feedbackType: "thumbs",
         // Numeric so it aggregates. The docs encode thumbs as 1 and -1.
         value: next === "up" ? 1 : -1,
-        comment: next,
       });
       toast.success(next === "up" ? "Thanks for the feedback" : "Thanks — noted");
     } catch (error) {

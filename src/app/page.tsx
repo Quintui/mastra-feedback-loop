@@ -3,7 +3,8 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type ToolUIPart } from "ai";
 import { MessageSquare } from "lucide-react";
-import { useEffect } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import {
   Conversation,
@@ -32,18 +33,26 @@ import {
   ToolOutput,
 } from "@/components/ai-elements/tool";
 import { MessageFeedback } from "@/components/message-feedback";
-import type { ChatMessageMetadata } from "@/lib/chat";
+import { buttonVariants } from "@/components/ui/button";
+import type { ChatMessageMetadata, TraceFeedback } from "@/lib/chat";
+import { cn } from "@/lib/utils";
 
 export default function ChatPage() {
   const { messages, setMessages, sendMessage, status } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
   });
+  const [feedback, setFeedback] = useState<Record<string, TraceFeedback>>({});
 
-  // Hydrate from Mastra memory so the thread survives a page reload.
+  // Hydrate from Mastra memory so the thread survives a page reload. History and
+  // feedback are applied in the same tick, so a restored message never renders
+  // before the vote that belongs to it is known.
   useEffect(() => {
-    fetch("/api/chat")
-      .then((res) => res.json())
-      .then((history) => {
+    Promise.all([
+      fetch("/api/chat").then((res) => res.json()),
+      fetch("/api/feedback").then((res) => res.json()),
+    ])
+      .then(([history, recorded]) => {
+        setFeedback(recorded ?? {});
         if (Array.isArray(history) && history.length > 0) {
           setMessages(history);
         }
@@ -60,11 +69,14 @@ export default function ChatPage() {
 
   return (
     <main className="mx-auto flex h-screen w-full max-w-3xl flex-col gap-4 p-6">
-      <header className="flex items-baseline justify-between gap-4">
+      <header className="flex items-center justify-between gap-4">
         <h1 className="font-semibold text-lg">Feedback Eval Loop</h1>
-        <p className="text-muted-foreground text-xs">
-          Rate any reply — feedback and scorer results land on the same trace.
-        </p>
+        <Link
+          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+          href="/feedback"
+        >
+          All feedback
+        </Link>
       </header>
 
       <Conversation className="min-h-0 flex-1">
@@ -118,7 +130,10 @@ export default function ChatPage() {
                 </MessageContent>
 
                 {message.role === "assistant" && (
-                  <MessageFeedback traceId={traceId} />
+                  <MessageFeedback
+                    existing={traceId ? feedback[traceId] : undefined}
+                    traceId={traceId}
+                  />
                 )}
               </Message>
             );

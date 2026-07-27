@@ -21,3 +21,11 @@ export function newTraceId(): string {
 export type ChatMessageMetadata = {
   traceId?: string;
 };
+
+export type Thumbs = 'up' | 'down';
+
+/** The feedback this user has already left on one trace. */
+export type TraceFeedback = {
+  thumbs: Thumbs | null;
+  commented: boolean;
+};

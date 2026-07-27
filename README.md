@@ -12,7 +12,7 @@ it — all landing on the same trace.
   response, toxicity on a 25% sample.
 - **Feedback** — thumbs and comments post to `/api/feedback`, which calls
   `mastra.observability.addFeedback()` against the trace that produced that
-  message.
+  message. `/feedback` lists everything recorded so far.
 
 ## Setup
 
@@ -98,6 +98,19 @@ assistant message under, so `onFinish` can look that row up
 `toAISdkMessages` surfaces it as `message.metadata` — the same shape the live
 stream produces, so the UI needs no special case for restored messages.
 
+### Reading it back
+
+`GET /api/feedback` runs one `listFeedback` filtered by `threadId` and
+`feedbackUserId`, oldest first, and folds it into a `traceId → {thumbs,
+commented}` map, so a reload restores the filled-in thumb rather than an empty
+one. Oldest-first ordering is what makes a later vote win. The chat page
+resolves history and feedback together, since the controls seed their state on
+first render.
+
+`addFeedback()` appends rather than replaces, so changing your mind leaves more
+than one row on a trace. The UI shows the latest; the aggregate queries still
+count them all.
+
 One caveat to know about: `addFeedback()` looks the trace up in storage and
 returns silently if it isn't there yet. The span exporter batches (~5s), so
 feedback clicked immediately after a reply can be dropped — and the route still
@@ -112,6 +125,7 @@ src/mastra/scorers/chat-scorers.ts   prebuilt scorer configuration
 src/app/api/chat/route.ts            streaming chat + trace ID minting/persistence
 src/app/api/feedback/route.ts        addFeedback()
 src/app/page.tsx                     chat UI
+src/app/feedback/page.tsx            feedback list (server component, force-dynamic)
 src/components/message-feedback.tsx  thumbs + comment controls
 ```
 
