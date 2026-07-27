@@ -2,6 +2,7 @@ import { Mastra } from '@mastra/core/mastra';
 import { PinoLogger } from '@mastra/loggers';
 import { LibSQLStore } from '@mastra/libsql';
 import { DuckDBStore } from '@mastra/duckdb';
+import { ObservabilityStorageClickhouseVNext } from '@mastra/clickhouse';
 import { MastraCompositeStore } from '@mastra/core/storage';
 import {
   Observability,
@@ -32,16 +33,23 @@ export const mastra = new Mastra({
       id: 'mastra-storage',
       // Uses a hosted database when deployed (mastra env db create --kind turso),
       // and a local file during development.
-      url: process.env.TURSO_DATABASE_URL ?? 'file:./mastra.db',
+      // `||` rather than `??` so a blank value in .env falls back to the local
+      // file instead of being passed through as an empty URL.
+      url: process.env.TURSO_DATABASE_URL || 'file:./mastra.db',
       authToken: process.env.TURSO_AUTH_TOKEN,
     }),
     domains: {
-      // Traces, scores and feedback live in DuckDB — it is the store that
-      // implements the observability domain's analytics queries
-      // (aggregates, breakdowns, time series).
-      observability: await new DuckDBStore({
-        path: './mastra.duckdb',
-      }).getStore('observability'),
+      // Traces, scores and feedback. ClickHouse when it is configured — being
+      // reached over HTTP rather than a file path is what lets `next dev` and
+      // `mastra dev` see the same data, since a relative path resolves against
+      // each process's working directory. DuckDB is the local fallback.
+      observability: process.env.CLICKHOUSE_URL
+        ? new ObservabilityStorageClickhouseVNext({
+            url: process.env.CLICKHOUSE_URL,
+            username: process.env.CLICKHOUSE_USERNAME!,
+            password: process.env.CLICKHOUSE_PASSWORD!,
+          })
+        : await new DuckDBStore({ path: './mastra.duckdb' }).getStore('observability'),
     },
   }),
   logger: new PinoLogger({

@@ -17,6 +17,9 @@ importers:
       '@mastra/ai-sdk':
         specifier: ^1.6.3
         version: 1.6.3(@mastra/core@1.52.1(ai@7.0.37(zod@4.4.3))(express@5.2.1)(zod@4.4.3))(zod@4.4.3)
+      '@mastra/clickhouse':
+        specifier: ^1.12.0
+        version: 1.12.0(@mastra/core@1.52.1(ai@7.0.37(zod@4.4.3))(express@5.2.1)(zod@4.4.3))(zod@4.4.3)
       '@mastra/core':
         specifier: ^1.52.1
         version: 1.52.1(ai@7.0.37(zod@4.4.3))(express@5.2.1)(zod@4.4.3)
@@ -552,6 +555,10 @@ packages:
   '@clack/prompts@1.7.0':
     resolution: {integrity: sha512-y7/yvZ2TPAnR9+jnc00klvNNLkJiXFFrQA/hlLCcxA9a2A4zQIOimyFQ9XfwYKiGD1fb5GY8vbKIIgO8d5Tb2A==}
     engines: {node: '>= 20.12.0'}
+
+  '@clickhouse/client@1.23.1':
+    resolution: {integrity: sha512-vs3/Zc1dHvT171btW5nMoPsPCJ6QVJ5pp7obxzO5sjqwFx/jjz9wwCAqcFOdc2DhprugDBaVn+4dVY8hG3A9nw==}
+    engines: {node: '>=20'}
 
   '@dotenvx/dotenvx@1.75.1':
     resolution: {integrity: sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ==}
@@ -1119,6 +1126,13 @@ packages:
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.5.0-0 <2.0.0-0'
+      zod: ^3.25.0 || ^4.0.0
+
+  '@mastra/clickhouse@1.12.0':
+    resolution: {integrity: sha512-o2p5Rw4jRjF+qwpQWWu1Pc9QBWht+O2oHFxyDmRuvYPrWVJtSiZUgLXoKXOUVMzcjIAZmeusQfls4QwYPgD75Q==}
+    engines: {node: '>=22.13.0'}
+    peerDependencies:
+      '@mastra/core': '>=1.34.0-0 <2.0.0-0'
       zod: ^3.25.0 || ^4.0.0
 
   '@mastra/core@1.52.1':
@@ -6388,6 +6402,8 @@ snapshots:
       fast-wrap-ansi: 0.2.2
       sisteransi: 1.0.5
 
+  '@clickhouse/client@1.23.1': {}
+
   '@dotenvx/dotenvx@1.75.1':
     dependencies:
       '@dotenvx/primitives': 0.8.0
@@ -6842,6 +6858,12 @@ snapshots:
 
   '@mastra/ai-sdk@1.6.3(@mastra/core@1.52.1(ai@7.0.37(zod@4.4.3))(express@5.2.1)(zod@4.4.3))(zod@4.4.3)':
     dependencies:
+      '@mastra/core': 1.52.1(ai@7.0.37(zod@4.4.3))(express@5.2.1)(zod@4.4.3)
+      zod: 4.4.3
+
+  '@mastra/clickhouse@1.12.0(@mastra/core@1.52.1(ai@7.0.37(zod@4.4.3))(express@5.2.1)(zod@4.4.3))(zod@4.4.3)':
+    dependencies:
+      '@clickhouse/client': 1.23.1
       '@mastra/core': 1.52.1(ai@7.0.37(zod@4.4.3))(express@5.2.1)(zod@4.4.3)
       zod: 4.4.3
 

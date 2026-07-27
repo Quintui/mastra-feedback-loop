@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "@mastra/memory",
     "@mastra/libsql",
     "@mastra/duckdb",
+    "@mastra/clickhouse",
     "@mastra/observability",
     "@mastra/evals",
     "@mastra/loggers",

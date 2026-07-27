@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "mastra": "mastra dev",
+    "mastra": "set -a && . ./.env && set +a && mastra dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -13,6 +13,7 @@
     "@ai-sdk/react": "^4.0.40",
     "@base-ui/react": "^1.6.0",
     "@mastra/ai-sdk": "^1.6.3",
+    "@mastra/clickhouse": "^1.12.0",
     "@mastra/core": "^1.52.1",
     "@mastra/duckdb": "^1.5.1",
     "@mastra/evals": "^1.6.0",
