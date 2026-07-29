@@ -6,8 +6,9 @@ it — all landing on the same trace.
 
 - **Chat** — Mastra agent on `openrouter/anthropic/claude-sonnet-5`, streamed to
   the browser through AI SDK v7 and [AI Elements](https://ai-sdk.dev/elements).
+  Multiple conversations, listed in a sidebar and named by `generateTitle`.
 - **Observability** — every turn is traced; traces, scores and feedback go to
-  DuckDB, memory to LibSQL.
+  ClickHouse (or local DuckDB), memory to Turso (or local libSQL).
 - **Scorers** — answer relevancy, prompt alignment and completeness run on every
   response, toxicity on a 25% sample.
 - **Feedback** — thumbs and comments post to `/api/feedback`, which calls
@@ -32,31 +33,33 @@ npm run dev            # chat app → http://localhost:3000
 npm run mastra         # Studio   → http://localhost:4111 (API on /api)
 ```
 
-Studio is where the loop is meant to be visible. Feedback has no top-level page
-— open **Traces**, select a trace, and the scorer results and user feedback are
-attached to it there. With the relative storage paths below, Studio only shows
-its own playground runs; see that section for why, and how to change it.
+Studio is where the loop is visible. Feedback has no top-level page — open
+**Traces**, select a trace, and the scorer results and user feedback are attached
+to it there. The app's own `/feedback` page lists the raw records.
 
-> **DuckDB is single-writer.** Two processes cannot hold the *same* observability
-> database at once — the second fails to take the file lock. That does not bite
-> with relative paths, since each process opens its own file, but it does the
-> moment you point them at one. (`next build` trips the same lock across its
-> static-generation workers; the build still succeeds.)
+> **`npm run mastra` sources `.env` first, and that is load-bearing.** Studio's
+> server runs with its working directory set to `src/mastra/public`, so it never
+> finds a project-root `.env` on its own. Without the vars, `CLICKHOUSE_URL` is
+> undefined, `src/mastra/index.ts` falls back to the local DuckDB file, and
+> Studio looks empty while the app records normally.
 
-### Storage paths are relative — Studio sees its own database
+### Storage
 
-`src/mastra/index.ts` uses `file:./mastra.db` and `./mastra.duckdb`, which keeps
-the project portable but means the two processes do **not** share storage:
-`next dev` runs from the project root while `mastra dev` runs from
-`src/mastra/public`, so each resolves those paths to a different file and
-silently creates its own database.
+| Domain | Local default | Hosted |
+| --- | --- | --- |
+| memory (threads, messages) | `file:./mastra.db` | Turso — set `TURSO_DATABASE_URL` |
+| observability (traces, scores, feedback) | `./mastra.duckdb` | ClickHouse — set `CLICKHOUSE_URL` |
 
-The practical effect: traces, scores and feedback produced by the chat app land
-in `./mastra.duckdb`, and Studio's Traces view reads
-`src/mastra/public/mastra.duckdb` — which only ever contains runs started from
-Studio's own playground. To inspect the app's data in Studio, make both paths
-absolute (`file:/absolute/path/to/mastra.db`), as the getting-started guide and
-the storage overview ("Sharing the database with Studio") prescribe.
+Setting the URL is what switches each domain over; unset, both fall back to a
+local file.
+
+**Prefer the hosted stores if you want Studio to show the app's data.** A
+relative file path resolves against each process's working directory, and the
+app and Studio have different ones — so each silently creates its own database
+and Studio's Traces view stays empty. A URL means the same thing in both
+processes. It also drops DuckDB's single-writer lock, so the app and Studio can
+run at the same time. (Absolute file paths fix the first problem but not the
+second.)
 
 ### Logs
 
@@ -124,7 +127,10 @@ src/mastra/agents/chat-agent.ts      the chat agent and its attached scorers
 src/mastra/scorers/chat-scorers.ts   prebuilt scorer configuration
 src/app/api/chat/route.ts            streaming chat + trace ID minting/persistence
 src/app/api/feedback/route.ts        addFeedback()
-src/app/page.tsx                     chat UI
+src/app/api/threads/route.ts         thread list / delete (Memory API)
+src/app/page.tsx                     shell: thread sidebar + active conversation
+src/components/chat-thread.tsx       one conversation, keyed on threadId
+src/components/thread-list.tsx       sidebar
 src/app/feedback/page.tsx            feedback list (server component, force-dynamic)
 src/components/message-feedback.tsx  thumbs + comment controls
 ```

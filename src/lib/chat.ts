@@ -1,11 +1,19 @@
 import { randomBytes } from 'node:crypto';
 
 /**
- * Single-user demo: one fixed thread so refreshing the page restores history.
- * In a real app these come from the signed-in user and the selected conversation.
+ * Single-user demo: every thread belongs to this one resource. In a real app it
+ * would come from the signed-in user. The thread, by contrast, is chosen by the
+ * client — see `?thread=` on the chat page.
  */
-export const THREAD_ID = 'demo-thread';
 export const RESOURCE_ID = 'demo-user';
+
+/** A conversation in the sidebar, as returned by `memory.listThreads()`. */
+export type ChatThread = {
+  id: string;
+  title: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
 /**
  * Mastra accepts a caller-supplied trace ID (1-32 hex chars) via

@@ -41,5 +41,12 @@ Guidelines:
       sampling: { type: 'ratio', rate: 0.25 },
     },
   },
-  memory: new Memory(),
+  // `generateTitle` names each thread from the user's first message, which is
+  // what the sidebar renders. It runs after the response, so it costs nothing
+  // in latency.
+  memory: new Memory({
+    options: {
+      generateTitle: true,
+    },
+  }),
 });

@@ -1,6 +1,7 @@
 import { MessageSquare, ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 
+import { CopyTraceId } from "@/components/copy-trace-id";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -57,12 +58,20 @@ export default async function FeedbackPage() {
             first.
           </p>
         </div>
-        {/* A link, not a button — `buttonVariants` gives it the same look
+        {/* Links, not buttons — `buttonVariants` gives them the same look
             without base-ui's native-button semantics. `cn` is what resolves
             the variant's border against the base class. */}
-        <Link className={cn(buttonVariants({ variant: "outline" }))} href="/">
-          Back to chat
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            className={cn(buttonVariants({ variant: "outline" }))}
+            href="/disagreements"
+          >
+            Judge vs. human
+          </Link>
+          <Link className={cn(buttonVariants({ variant: "outline" }))} href="/">
+            Back to chat
+          </Link>
+        </div>
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -131,11 +140,12 @@ export default async function FeedbackPage() {
                     {record.entityName ?? "—"}
                   </TableCell>
 
-                  <TableCell
-                    className="font-mono text-muted-foreground text-xs"
-                    title={record.traceId ?? undefined}
-                  >
-                    {record.traceId ? `${record.traceId.slice(0, 8)}…` : "—"}
+                  <TableCell>
+                    {record.traceId ? (
+                      <CopyTraceId traceId={record.traceId} />
+                    ) : (
+                      <span className="text-muted-foreground text-xs">—</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

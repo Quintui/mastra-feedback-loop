@@ -1,157 +1,130 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type ToolUIPart } from "ai";
-import { MessageSquare } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 
-import {
-  Conversation,
-  ConversationContent,
-  ConversationEmptyState,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
-import {
-  Message,
-  MessageContent,
-  MessageResponse,
-} from "@/components/ai-elements/message";
-import {
-  PromptInput,
-  PromptInputBody,
-  PromptInputFooter,
-  type PromptInputMessage,
-  PromptInputSubmit,
-  PromptInputTextarea,
-} from "@/components/ai-elements/prompt-input";
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-} from "@/components/ai-elements/tool";
-import { MessageFeedback } from "@/components/message-feedback";
+import { ChatThread } from "@/components/chat-thread";
+import { ThreadList } from "@/components/thread-list";
 import { buttonVariants } from "@/components/ui/button";
-import type { ChatMessageMetadata, TraceFeedback } from "@/lib/chat";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ChatThread as ChatThreadType } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 
-export default function ChatPage() {
-  const { messages, setMessages, sendMessage, status } = useChat({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
-  });
-  const [feedback, setFeedback] = useState<Record<string, TraceFeedback>>({});
+function Chat() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeThreadId = searchParams.get("thread") ?? undefined;
 
-  // Hydrate from Mastra memory so the thread survives a page reload. History and
-  // feedback are applied in the same tick, so a restored message never renders
-  // before the vote that belongs to it is known.
+  const [threads, setThreads] = useState<ChatThreadType[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadThreads = useCallback(async () => {
+    const res = await fetch("/api/threads");
+    const list: ChatThreadType[] = await res.json();
+    setThreads(Array.isArray(list) ? list : []);
+    setLoading(false);
+    return list;
+  }, []);
+
+  /**
+   * `generateTitle` runs asynchronously after the reply, so the thread often
+   * appears in the list before it has a name. Poll a few times rather than
+   * guessing a delay, and give up so an older untitled thread can't loop.
+   */
+  const refreshThreads = useCallback(
+    async (attempt = 0) => {
+      const list = await loadThreads();
+      const active = list.find((thread) => thread.id === activeThreadId);
+
+      if (active && !active.title && attempt < 5) {
+        setTimeout(() => refreshThreads(attempt + 1), 2000);
+      }
+    },
+    [activeThreadId, loadThreads],
+  );
+
+  // The thread lives in the URL, so a reload or a back button lands on the same
+  // conversation. On a cold visit, open the most recent one.
   useEffect(() => {
-    Promise.all([
-      fetch("/api/chat").then((res) => res.json()),
-      fetch("/api/feedback").then((res) => res.json()),
-    ])
-      .then(([history, recorded]) => {
-        setFeedback(recorded ?? {});
-        if (Array.isArray(history) && history.length > 0) {
-          setMessages(history);
-        }
-      })
-      .catch(() => {
-        // Nothing stored yet.
-      });
-  }, [setMessages]);
+    loadThreads().then((list) => {
+      if (!activeThreadId && list?.length) {
+        router.replace(`/?thread=${list[0].id}`);
+      }
+    });
+    // Only on mount — later refreshes go through loadThreads directly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const handleSubmit = (message: PromptInputMessage) => {
-    if (!message.text.trim()) return;
-    sendMessage({ text: message.text });
+  const select = (threadId: string) => router.push(`/?thread=${threadId}`);
+
+  // Mastra creates the thread on the first message, so a new conversation is
+  // just an ID the client has not used yet — nothing to persist up front.
+  const startNew = () => router.push(`/?thread=${crypto.randomUUID()}`);
+
+  const remove = async (threadId: string) => {
+    await fetch(`/api/threads?threadId=${encodeURIComponent(threadId)}`, {
+      method: "DELETE",
+    });
+
+    const list = await loadThreads();
+
+    if (threadId === activeThreadId) {
+      const next = list.find((thread) => thread.id !== threadId);
+      router.replace(next ? `/?thread=${next.id}` : `/?thread=${crypto.randomUUID()}`);
+    }
   };
 
   return (
-    <main className="mx-auto flex h-screen w-full max-w-3xl flex-col gap-4 p-6">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="font-semibold text-lg">Feedback Eval Loop</h1>
-        <Link
-          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-          href="/feedback"
-        >
-          All feedback
-        </Link>
-      </header>
+    <main className="mx-auto flex h-screen w-full max-w-5xl gap-4 p-6">
+      <ThreadList
+        activeThreadId={activeThreadId}
+        loading={loading}
+        onDelete={remove}
+        onNew={startNew}
+        onSelect={select}
+        threads={threads}
+      />
 
-      <Conversation className="min-h-0 flex-1">
-        <ConversationContent>
-          {messages.length === 0 && (
-            <ConversationEmptyState
-              description="Ask anything. Try the weather in a city to see a tool call."
-              icon={<MessageSquare className="size-6" />}
-              title="Start the conversation"
-            />
-          )}
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <header className="flex items-center justify-between gap-4">
+          <h1 className="font-semibold text-lg">Feedback Eval Loop</h1>
+          <div className="flex gap-2">
+            <Link
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+              href="/disagreements"
+            >
+              Judge vs. human
+            </Link>
+            <Link
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+              href="/feedback"
+            >
+              All feedback
+            </Link>
+          </div>
+        </header>
 
-          {messages.map((message) => {
-            const traceId = (message.metadata as ChatMessageMetadata | undefined)
-              ?.traceId;
-
-            return (
-              <Message from={message.role} key={message.id}>
-                <MessageContent>
-                  {message.parts?.map((part, index) => {
-                    if (part.type === "text") {
-                      return (
-                        <MessageResponse key={`${message.id}-${index}`}>
-                          {part.text}
-                        </MessageResponse>
-                      );
-                    }
-
-                    if (part.type?.startsWith("tool-")) {
-                      const toolPart = part as ToolUIPart;
-                      return (
-                        <Tool key={`${message.id}-${index}`}>
-                          <ToolHeader
-                            className="cursor-pointer"
-                            state={toolPart.state ?? "output-available"}
-                            type={toolPart.type}
-                          />
-                          <ToolContent>
-                            <ToolInput input={toolPart.input ?? {}} />
-                            <ToolOutput
-                              errorText={toolPart.errorText}
-                              output={toolPart.output}
-                            />
-                          </ToolContent>
-                        </Tool>
-                      );
-                    }
-
-                    return null;
-                  })}
-                </MessageContent>
-
-                {message.role === "assistant" && (
-                  <MessageFeedback
-                    existing={traceId ? feedback[traceId] : undefined}
-                    traceId={traceId}
-                  />
-                )}
-              </Message>
-            );
-          })}
-
-          <ConversationScrollButton />
-        </ConversationContent>
-      </Conversation>
-
-      <PromptInput onSubmit={handleSubmit}>
-        <PromptInputBody>
-          <PromptInputTextarea placeholder="Type your message..." />
-        </PromptInputBody>
-        <PromptInputFooter>
-          <div />
-          <PromptInputSubmit status={status} />
-        </PromptInputFooter>
-      </PromptInput>
+        {activeThreadId ? (
+          <ChatThread
+            key={activeThreadId}
+            onActivity={refreshThreads}
+            threadId={activeThreadId}
+          />
+        ) : (
+          <Skeleton className="flex-1" />
+        )}
+      </div>
     </main>
+  );
+}
+
+export default function ChatPage() {
+  // `useSearchParams` needs a Suspense boundary so the rest of the tree can
+  // still be prerendered.
+  return (
+    <Suspense fallback={<Skeleton className="m-6 h-screen" />}>
+      <Chat />
+    </Suspense>
   );
 }

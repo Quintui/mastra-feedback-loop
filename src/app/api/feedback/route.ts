@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { mastra } from '@/mastra';
-import { RESOURCE_ID, THREAD_ID, type TraceFeedback } from '@/lib/chat';
+import { RESOURCE_ID, type TraceFeedback } from '@/lib/chat';
 
 export async function POST(req: Request) {
   const { traceId, feedbackType, value, comment } = await req.json();
@@ -33,14 +33,20 @@ export async function POST(req: Request) {
  * What this user already said about this thread, keyed by trace, so a reload
  * restores the filled-in thumb instead of an empty one.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const threadId = new URL(req.url).searchParams.get('threadId');
+
+  if (!threadId) {
+    return NextResponse.json({ error: 'threadId is required' }, { status: 400 });
+  }
+
   const observability = await mastra.getStorage()?.getStore('observability');
   if (!observability) {
     return NextResponse.json({});
   }
 
   const { feedback } = await observability.listFeedback({
-    filters: { threadId: THREAD_ID, feedbackUserId: RESOURCE_ID },
+    filters: { threadId, feedbackUserId: RESOURCE_ID },
     // Oldest first, so a later vote on a trace overwrites the earlier one.
     // `addFeedback` appends rather than replaces, so a message the user
     // changed their mind about has more than one row.

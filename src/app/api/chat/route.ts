@@ -5,12 +5,16 @@ import { NextResponse } from 'next/server';
 
 import { mastra } from '@/mastra';
 import { CHAT_AGENT_ID } from '@/mastra/agents/chat-agent';
-import { newTraceId, RESOURCE_ID, THREAD_ID } from '@/lib/chat';
+import { newTraceId, RESOURCE_ID } from '@/lib/chat';
 
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  const params = await req.json();
+  const { threadId, ...params } = await req.json();
+
+  if (!threadId) {
+    return NextResponse.json({ error: 'threadId is required' }, { status: 400 });
+  }
 
   // Mint the trace ID up front and hand it to Mastra, so the same ID identifies
   // the trace in storage and travels to the client on the message.
@@ -30,13 +34,13 @@ export async function POST(req: Request) {
       ...params,
       memory: {
         ...params.memory,
-        thread: THREAD_ID,
+        thread: threadId,
         resource: RESOURCE_ID,
       },
       tracingOptions: {
         traceId,
         tags: ['chat'],
-        metadata: { threadId: THREAD_ID, resourceId: RESOURCE_ID },
+        metadata: { threadId, resourceId: RESOURCE_ID },
       },
       // Streamed metadata lives only in the browser's copy of the message, so
       // write the trace ID onto the stored message as well. Memory persists
@@ -82,17 +86,20 @@ export async function POST(req: Request) {
   return createUIMessageStreamResponse({ stream });
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const threadId = new URL(req.url).searchParams.get('threadId');
+
+  if (!threadId) {
+    return NextResponse.json({ error: 'threadId is required' }, { status: 400 });
+  }
+
   const memory = await mastra.getAgentById(CHAT_AGENT_ID).getMemory();
 
   let response = null;
   try {
-    response = await memory?.recall({
-      threadId: THREAD_ID,
-      resourceId: RESOURCE_ID,
-    });
+    response = await memory?.recall({ threadId, resourceId: RESOURCE_ID });
   } catch {
-    // No thread yet — first visit.
+    // Thread does not exist yet — a new conversation before its first message.
   }
 
   return NextResponse.json(
